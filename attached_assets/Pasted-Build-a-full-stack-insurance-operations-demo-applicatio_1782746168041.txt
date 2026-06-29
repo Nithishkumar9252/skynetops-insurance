@@ -1,0 +1,460 @@
+Build a full-stack insurance operations demo application inspired by Guidewire InsuranceSuite, specifically PolicyCenter and ClaimCenter.
+ 
+Important:
+This must be a demo/simulation application only. Do not use proprietary Guidewire code, APIs, schemas, logos, copyrighted UI, or any actual Guidewire assets. Build an original enterprise-style insurance application that demonstrates similar business workflows.
+ 
+Application name:
+InsuranceSuite Demo Portal
+ 
+Primary goal:
+Create an insurance demo app that can be deployed to Azure Kubernetes Service AKS with multiple backend API services running as separate Kubernetes deployments/pods. The application must support a demo scenario where one backend API service, such as Claim Search API, can be intentionally broken by scaling its Kubernetes deployment replicas to 0 and then recovered by scaling it back to 1 or more replicas.
+ 
+Tech stack:
+- Frontend: React
+- Backend: Node.js / Express microservices
+- Database: PostgreSQL preferred, SQLite acceptable for local/Replit mode
+- Containerization: Docker
+- Kubernetes deployment: AKS-ready YAML manifests
+- CI/CD: GitHub Actions workflow
+- API communication: REST APIs
+- The project should run locally in Replit and also be deployable to AKS
+ 
+Repository requirement:
+- Create a complete GitHub repository for this application.
+- Include all source code, Dockerfiles, Kubernetes manifests, GitHub Actions workflows, README, deployment instructions, and sample data.
+- After creating the GitHub repository, share the GitHub repo URL in the chat/output.
+- If GitHub authentication/token is not available in Replit, generate all files and provide clear instructions to push the repo manually.
+ 
+Architecture requirement:
+Use a microservice-style backend with 5 to 6 independent backend API services so that each service can run as a separate pod/deployment in AKS.
+ 
+Required services:
+1. frontend-web
+  - React UI
+  - Communicates with backend APIs through gateway or direct service URLs
+ 
+2. api-gateway
+  - Node.js Express API gateway
+  - Routes frontend requests to backend services
+  - Provides health check endpoint
+  - Handles basic error messages when downstream services are unavailable
+ 
+3. customer-service
+  - Manages customers
+  - APIs for customer create, search, update, and detail view
+ 
+4. policy-service
+  - PolicyCenter-style service
+  - Handles policy creation, quote, bind, issue, renew, cancel, endorsement, and policy search
+ 
+5. claim-service
+  - ClaimCenter-style service
+  - Handles FNOL/claim creation, claim details, claim lifecycle updates, adjuster assignment, reserve, payment, and claim closure
+ 
+6. claim-search-service
+  - Dedicated backend API service only for claim search
+  - This service must be independently deployable and scalable
+  - The demo failure scenario should use this service
+  - When claim-search-service replicas are scaled to 0, the Claim Search UI should fail gracefully and show:
+    “Claim Search API is currently unavailable. AI/Ops recommendation: validate claim-search-service pod health and restore service replicas.”
+ 
+Optional 7th service if needed:
+7. ai-recommendation-service
+  - Provides AI recommendation simulation for claim processing
+  - Can return recommended action, confidence score, reasoning, and required human approval
+ 
+Frontend module requirements:
+Create a modern enterprise-style React UI with:
+- Sidebar navigation
+- Dashboard
+- Customers
+- Policies
+- Claims
+- Claim Search
+- Reports
+- AI/Ops Simulation
+- Status badges
+- Search/filter
+- Loading states
+- Error handling
+- Responsive layout
+ 
+Dashboard requirements:
+Show:
+- Total active policies
+- Total open claims
+- Claims pending documents
+- Total premium
+- Total claim reserve
+- Recent policies
+- Recent claims
+- Policy status chart
+- Claim status chart
+- API/service health cards for each backend service
+- Visual indicator when any backend service is unavailable
+ 
+PolicyCenter-style module requirements:
+Create screens and APIs for:
+- Customer search
+- Policy search
+- View policy details
+- Create new auto insurance policy
+- Quote generation
+- Bind policy
+- Issue policy
+- Renew policy
+- Cancel policy
+- Endorsement/change request
+- View coverages, premium, deductible, insured vehicle, policyholder, and policy status
+ 
+Policy statuses:
+- Draft
+- Quoted
+- Bound
+- Issued
+- Active
+- Renewed
+- Cancelled
+- Expired
+ 
+Policy data model:
+- policyNumber
+- customerId
+- lineOfBusiness: Auto
+- effectiveDate
+- expiryDate
+- premiumAmount
+- deductible
+- status
+- vehicle details
+- coverage details
+- underwriting notes
+ 
+ClaimCenter-style module requirements:
+Create screens and APIs for:
+- FNOL / claim intake
+- Search claim
+- View claim details
+- Link claim to an active policy
+- Assign adjuster
+- Add claim notes
+- Upload/view placeholder documents
+- Update claim status
+- Add reserve amount
+- Add payment
+- Close claim
+ 
+Claim statuses:
+- New
+- Open
+- Under Investigation
+- Pending Documents
+- Approved
+- Payment Issued
+- Closed
+- Rejected
+ 
+Claim data model:
+- claimNumber
+- policyNumber
+- customerId
+- incidentDate
+- reportedDate
+- lossType
+- lossDescription
+- claimAmount
+- reserveAmount
+- paidAmount
+- adjuster
+- status
+- notes
+- documents
+ 
+Business rules:
+- Claim cannot be created if policy does not exist
+- Claim cannot be created if policy is cancelled or expired
+- Claim can be created only against an active policy
+- Policy cannot be issued unless it is bound
+- Payment cannot exceed approved claim amount
+- Closed claims should be read-only except for notes
+- Add validation messages in the UI and backend
+ 
+AI/Ops simulation feature:
+Add an AI Recommendation panel on the claim detail page and Claim Search failure page.
+ 
+The panel should show:
+- Recommended next action
+- Confidence score
+- Reasoning summary
+- Whether human approval is required
+- Approve Recommendation button
+- Reject Recommendation button
+ 
+Example message for claim processing:
+“AI recommends approving the claim payment based on active policy, valid coverage, and complete documents. Human approval is required before execution.”
+ 
+Example message for API outage:
+“AI detects that Claim Search API is unavailable. Recommended action: scale claim-search-service deployment from 0 to 1 replica. Human approval is required before execution.”
+ 
+Important:
+The app should not actually execute kubectl commands from the UI unless explicitly configured. For demo safety, the UI can display the command that an operator should execute manually.
+ 
+AKS failure demo requirement:
+Implement a clear demo scenario where Claim Search API can be broken and restored.
+ 
+Kubernetes deployment names:
+- frontend-web
+- api-gateway
+- customer-service
+- policy-service
+- claim-service
+- claim-search-service
+- ai-recommendation-service, if implemented
+ 
+Provide commands in README:
+ 
+Break Claim Search API:
+kubectl scale deployment claim-search-service --replicas=0 -n insurance-demo
+ 
+Validate outage:
+kubectl get pods -n insurance-demo
+kubectl get deployment claim-search-service -n insurance-demo
+ 
+Expected UI behavior:
+- Claim Search page should show API unavailable message
+- Dashboard health card for claim-search-service should turn red/unhealthy
+- AI/Ops panel should show recommended remediation
+ 
+Restore Claim Search API:
+kubectl scale deployment claim-search-service --replicas=1 -n insurance-demo
+ 
+Validate recovery:
+kubectl get pods -n insurance-demo
+kubectl get deployment claim-search-service -n insurance-demo
+ 
+Expected UI behavior after restore:
+- Claim Search works again
+- Dashboard health card turns green/healthy
+- AI/Ops panel shows service restored
+ 
+API requirements:
+Create REST endpoints.
+ 
+API Gateway:
+- GET /health
+- GET /api/health/services
+- Route requests to all backend services
+ 
+Customer Service:
+- GET /health
+- GET /customers
+- POST /customers
+- GET /customers/:customerId
+- PUT /customers/:customerId
+ 
+Policy Service:
+- GET /health
+- GET /policies
+- POST /policies
+- GET /policies/:policyNumber
+- PATCH /policies/:policyNumber/status
+- POST /policies/:policyNumber/quote
+- POST /policies/:policyNumber/bind
+- POST /policies/:policyNumber/issue
+- POST /policies/:policyNumber/renew
+- POST /policies/:policyNumber/cancel
+- POST /policies/:policyNumber/endorsement
+ 
+Claim Service:
+- GET /health
+- GET /claims
+- POST /claims
+- GET /claims/:claimNumber
+- PATCH /claims/:claimNumber/status
+- POST /claims/:claimNumber/assign-adjuster
+- POST /claims/:claimNumber/notes
+- POST /claims/:claimNumber/reserve
+- POST /claims/:claimNumber/payment
+- POST /claims/:claimNumber/close
+ 
+Claim Search Service:
+- GET /health
+- GET /claim-search
+- GET /claim-search/:claimNumber
+- GET /claim-search/by-policy/:policyNumber
+- GET /claim-search/by-customer/:customerId
+- GET /claim-search/status/:status
+ 
+AI Recommendation Service:
+- GET /health
+- POST /ai/recommendation/claim/:claimNumber
+- POST /ai/recommendation/service-outage
+- POST /ai/recommendation/approve
+- POST /ai/recommendation/reject
+ 
+Seed data:
+Create realistic fake sample data:
+- 10 customers
+- 10 auto policies
+- 10 claims
+- 5 adjusters
+- Multiple policy statuses
+- Multiple claim statuses
+- At least 3 claims linked to active policies
+- At least 2 claims pending documents
+- At least 2 claims under investigation
+ 
+Kubernetes/AKS files required:
+Create a /k8s folder with:
+- namespace.yaml
+- configmap.yaml
+- secret-sample.yaml
+- postgres-deployment.yaml, if using PostgreSQL in-cluster
+- postgres-service.yaml
+- frontend-deployment.yaml
+- frontend-service.yaml
+- api-gateway-deployment.yaml
+- api-gateway-service.yaml
+- customer-service-deployment.yaml
+- customer-service-service.yaml
+- policy-service-deployment.yaml
+- policy-service-service.yaml
+- claim-service-deployment.yaml
+- claim-service-service.yaml
+- claim-search-service-deployment.yaml
+- claim-search-service-service.yaml
+- ai-recommendation-service-deployment.yaml, if implemented
+- ai-recommendation-service-service.yaml, if implemented
+- ingress.yaml
+- hpa-sample.yaml, optional
+- README-AKS.md
+ 
+Each Kubernetes deployment should include:
+- Correct labels and selectors
+- Container image placeholder
+- containerPort
+- env variables
+- readinessProbe
+- livenessProbe
+- resource requests and limits
+- replicas: 1 or 2 by default
+ 
+Docker requirements:
+Create Dockerfiles for:
+- frontend-web
+- api-gateway
+- customer-service
+- policy-service
+- claim-service
+- claim-search-service
+- ai-recommendation-service, if implemented
+ 
+Docker Compose requirement:
+Create docker-compose.yml for local execution with all services.
+ 
+GitHub Actions requirement:
+Create .github/workflows/build-and-deploy-aks.yml
+ 
+The workflow should:
+- Build Docker images
+- Tag images with GitHub SHA
+- Push images to Azure Container Registry
+- Deploy manifests to AKS
+- Use GitHub secrets for:
+ - AZURE_CREDENTIALS
+ - ACR_LOGIN_SERVER
+ - ACR_USERNAME
+ - ACR_PASSWORD
+ - AKS_RESOURCE_GROUP
+ - AKS_CLUSTER_NAME
+ 
+README requirements:
+Create a detailed README.md with:
+- Project overview
+- Architecture diagram in text/mermaid
+- Service list
+- Local Replit run instructions
+- Docker Compose run instructions
+- AKS deployment steps
+- GitHub Actions setup
+- Required secrets
+- API endpoint list
+- Demo flow
+- Failure simulation steps
+- Restore steps
+- Troubleshooting commands
+ 
+Also create README-AKS.md with:
+- AKS prerequisites
+- az login commands
+- aks get-credentials command
+- kubectl apply commands
+- kubectl get pods/services commands
+- scale-to-zero demo commands
+- recovery commands
+- health check validation
+ 
+AKS deployment steps to include:
+1. Create AKS cluster or use existing AKS cluster
+2. Create Azure Container Registry
+3. Build and push images
+4. Update image names in k8s manifests
+5. Apply namespace and manifests
+6. Verify pods and services
+7. Access frontend
+8. Run API outage simulation for claim-search-service
+ 
+Use namespace:
+insurance-demo
+ 
+Expected kubectl commands in README:
+kubectl create namespace insurance-demo
+kubectl apply -f k8s/ -n insurance-demo
+kubectl get pods -n insurance-demo
+kubectl get svc -n insurance-demo
+kubectl get deployments -n insurance-demo
+ 
+Break API command:
+kubectl scale deployment claim-search-service --replicas=0 -n insurance-demo
+ 
+Restore API command:
+kubectl scale deployment claim-search-service --replicas=1 -n insurance-demo
+ 
+Health check behavior:
+- Every backend service must expose /health
+- API gateway must check downstream services and return status
+- Frontend dashboard must display service health
+- If claim-search-service is down, frontend must show clear error and AI/Ops recommendation
+ 
+UI demo journey:
+1. Open dashboard
+2. View active policies and open claims
+3. Search claim successfully
+4. Run kubectl scale deployment claim-search-service --replicas=0 -n insurance-demo
+5. Refresh Claim Search page
+6. UI should show Claim Search API unavailable
+7. AI/Ops panel recommends restoring replicas
+8. Run kubectl scale deployment claim-search-service --replicas=1 -n insurance-demo
+9. Refresh page and verify claim search works again
+ 
+Code quality:
+- Clean folder structure
+- Comments where needed
+- Avoid overengineering
+- Make it demo-friendly and reliable
+- Use mock/fake insurance data only
+- No real customer data
+- No proprietary Guidewire implementation details
+ 
+Final deliverable:
+- Complete runnable source code
+- All Dockerfiles
+- docker-compose.yml
+- Kubernetes manifests
+- GitHub Actions workflow
+- Seed data
+- README.md
+- README-AKS.md
+- Create GitHub repo and share the repo URL in chat/output
+``
+ 

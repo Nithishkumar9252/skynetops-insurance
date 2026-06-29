@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.tsbuildinfo
+.git
+.local
+.cache
+attached_assets
+deploy
+.github
+*.log
+.DS_Store

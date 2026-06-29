@@ -1,0 +1,6 @@
+# Claim service. Serves /api/claims endpoints (lifecycle, notes, reserves, payments).
+ARG BASE_IMAGE=insurance-demo/api-base:latest
+FROM ${BASE_IMAGE}
+ENV SERVICE_NAME=claim-service
+EXPOSE 8080
+CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]

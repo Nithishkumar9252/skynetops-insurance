@@ -1,0 +1,10 @@
+# API Gateway service. Routes /api traffic and serves health/ops endpoints.
+# Build (after building the base image):
+#   docker build -f deploy/docker/Dockerfile.api-gateway \
+#     --build-arg BASE_IMAGE=insurance-demo/api-base:latest \
+#     -t insurance-demo/api-gateway:latest .
+ARG BASE_IMAGE=insurance-demo/api-base:latest
+FROM ${BASE_IMAGE}
+ENV SERVICE_NAME=api-gateway
+EXPOSE 8080
+CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]

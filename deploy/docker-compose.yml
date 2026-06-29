@@ -1,0 +1,114 @@
+# ---------------------------------------------------------------------------
+# Local multi-container topology for the InsuranceSuite Demo Portal.
+#
+# This mirrors the AKS microservice split using a single shared API image.
+# Build the base image first, then bring the stack up:
+#
+#   docker build -f deploy/docker/Dockerfile.base -t insurance-demo/api-base:latest .
+#   docker compose -f deploy/docker-compose.yml up --build
+#
+# Frontend:  http://localhost:8080
+# API:       http://localhost:8080/api/healthz
+#
+# Outage demo (real, not simulated) — remove the claim-search container:
+#   docker compose -f deploy/docker-compose.yml stop claim-search-service
+#   # /api/claim-search now fails; the AI/Ops page recommends restoring it
+#   docker compose -f deploy/docker-compose.yml start claim-search-service
+# ---------------------------------------------------------------------------
+x-api-env: &api-env
+  DATABASE_URL: postgres://insurance:insurance@postgres:5432/insurance
+  NODE_ENV: production
+  PORT: "8080"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: insurance
+      POSTGRES_PASSWORD: insurance
+      POSTGRES_DB: insurance
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insurance"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.api-gateway
+    environment:
+      <<: *api-env
+      SERVICE_NAME: api-gateway
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  customer-service:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.customer-service
+    environment:
+      <<: *api-env
+      SERVICE_NAME: customer-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  policy-service:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.policy-service
+    environment:
+      <<: *api-env
+      SERVICE_NAME: policy-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  claim-service:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.claim-service
+    environment:
+      <<: *api-env
+      SERVICE_NAME: claim-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  claim-search-service:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.claim-search-service
+    environment:
+      <<: *api-env
+      SERVICE_NAME: claim-search-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-recommendation-service:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.ai-recommendation-service
+    environment:
+      <<: *api-env
+      SERVICE_NAME: ai-recommendation-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api-gateway
+
+volumes:
+  pgdata:

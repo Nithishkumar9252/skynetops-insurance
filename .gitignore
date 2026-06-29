@@ -47,3 +47,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Kubernetes real secret (rendered from example)
+deploy/k8s/02-secret.yaml

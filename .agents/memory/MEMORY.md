@@ -1,0 +1,1 @@
+- [Contract-first path matching](contract-first-path-matching.md) — backend Express route paths must exactly match openapi.yaml or generated frontend hooks 404 silently (typechecks fine).

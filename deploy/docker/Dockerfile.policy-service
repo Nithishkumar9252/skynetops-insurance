@@ -1,0 +1,6 @@
+# Policy service. Serves /api/policies endpoints (lifecycle, endorsements).
+ARG BASE_IMAGE=insurance-demo/api-base:latest
+FROM ${BASE_IMAGE}
+ENV SERVICE_NAME=policy-service
+EXPOSE 8080
+CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]

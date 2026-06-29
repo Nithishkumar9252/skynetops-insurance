@@ -1,0 +1,10 @@
+# Claim Search service. Serves /api/claim-search endpoints.
+#
+# This is the deployment used in the outage demo: scaling it to 0 replicas
+# removes its Service endpoints, so the Ingress returns 503 for /api/claim-search
+# while the rest of the platform stays healthy.
+ARG BASE_IMAGE=insurance-demo/api-base:latest
+FROM ${BASE_IMAGE}
+ENV SERVICE_NAME=claim-search-service
+EXPOSE 8080
+CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]

@@ -1,0 +1,44 @@
+# Horizontal Pod Autoscalers. Requires metrics-server (default on AKS).
+# Note: an HPA with minReplicas keeps a deployment from staying at 0. During the
+# outage demo, delete/suspend this HPA first, or it will scale claim-search back
+# up after you scale it to 0:
+#   kubectl delete hpa claim-search-service-hpa -n insurance-demo
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: claim-search-service-hpa
+  namespace: insurance-demo
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: claim-search-service
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-gateway-hpa
+  namespace: insurance-demo
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api-gateway
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

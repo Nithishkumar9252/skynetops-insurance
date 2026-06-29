@@ -1,0 +1,377 @@
+# ---------------------------------------------------------------------------
+# Backend microservices for the InsuranceSuite Demo Portal.
+#
+# All six run from the same API image, differentiated by SERVICE_NAME and by the
+# Ingress path that routes traffic to each Service. Image references use the
+# ${ACR_LOGIN_SERVER} placeholder, which the CI pipeline substitutes (e.g.
+# myregistry.azurecr.io). Each Deployment shares config/secret and exposes
+# /api/healthz for probes.
+# ---------------------------------------------------------------------------
+
+# ===== api-gateway =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: insurance-demo
+  labels:
+    app: api-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: ${ACR_LOGIN_SERVER}/insurance-demo/api-gateway:${IMAGE_TAG}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: api-gateway
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-secrets
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: insurance-config
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: insurance-demo
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# ===== customer-service =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-service
+  namespace: insurance-demo
+  labels:
+    app: customer-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: customer-service
+  template:
+    metadata:
+      labels:
+        app: customer-service
+    spec:
+      containers:
+        - name: customer-service
+          image: ${ACR_LOGIN_SERVER}/insurance-demo/customer-service:${IMAGE_TAG}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: customer-service
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-secrets
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: insurance-config
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-service
+  namespace: insurance-demo
+spec:
+  selector:
+    app: customer-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# ===== policy-service =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: policy-service
+  namespace: insurance-demo
+  labels:
+    app: policy-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: policy-service
+  template:
+    metadata:
+      labels:
+        app: policy-service
+    spec:
+      containers:
+        - name: policy-service
+          image: ${ACR_LOGIN_SERVER}/insurance-demo/policy-service:${IMAGE_TAG}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: policy-service
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-secrets
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: insurance-config
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: policy-service
+  namespace: insurance-demo
+spec:
+  selector:
+    app: policy-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# ===== claim-service =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claim-service
+  namespace: insurance-demo
+  labels:
+    app: claim-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: claim-service
+  template:
+    metadata:
+      labels:
+        app: claim-service
+    spec:
+      containers:
+        - name: claim-service
+          image: ${ACR_LOGIN_SERVER}/insurance-demo/claim-service:${IMAGE_TAG}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: claim-service
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-secrets
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: insurance-config
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: claim-service
+  namespace: insurance-demo
+spec:
+  selector:
+    app: claim-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# ===== claim-search-service (the outage demo target) =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claim-search-service
+  namespace: insurance-demo
+  labels:
+    app: claim-search-service
+spec:
+  # Scale this to 0 to simulate the outage:
+  #   kubectl scale deployment claim-search-service --replicas=0 -n insurance-demo
+  replicas: 2
+  selector:
+    matchLabels:
+      app: claim-search-service
+  template:
+    metadata:
+      labels:
+        app: claim-search-service
+    spec:
+      containers:
+        - name: claim-search-service
+          image: ${ACR_LOGIN_SERVER}/insurance-demo/claim-search-service:${IMAGE_TAG}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: claim-search-service
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-secrets
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: insurance-config
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: claim-search-service
+  namespace: insurance-demo
+spec:
+  selector:
+    app: claim-search-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# ===== ai-recommendation-service =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-recommendation-service
+  namespace: insurance-demo
+  labels:
+    app: ai-recommendation-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-recommendation-service
+  template:
+    metadata:
+      labels:
+        app: ai-recommendation-service
+    spec:
+      containers:
+        - name: ai-recommendation-service
+          image: ${ACR_LOGIN_SERVER}/insurance-demo/ai-recommendation-service:${IMAGE_TAG}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: ai-recommendation-service
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-secrets
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: insurance-config
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-recommendation-service
+  namespace: insurance-demo
+spec:
+  selector:
+    app: ai-recommendation-service
+  ports:
+    - port: 8080
+      targetPort: 8080

@@ -1,0 +1,110 @@
+name: Build and Deploy to AKS
+
+# Builds all container images, pushes them to Azure Container Registry (ACR),
+# and deploys the InsuranceSuite Demo Portal to an AKS cluster.
+#
+# Required repository secrets:
+#   AZURE_CREDENTIALS   - output of `az ad sp create-for-rbac --sdk-auth`
+#   ACR_LOGIN_SERVER    - e.g. myregistry.azurecr.io
+#   ACR_NAME            - e.g. myregistry
+#   AKS_CLUSTER_NAME    - target AKS cluster name
+#   AKS_RESOURCE_GROUP  - resource group of the AKS cluster
+#   DATABASE_URL        - Postgres connection string for the deployed app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  IMAGE_TAG: ${{ github.sha }}
+  NAMESPACE: insurance-demo
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: ACR login
+        run: az acr login --name ${{ secrets.ACR_NAME }}
+
+      - name: Build base API image
+        run: |
+          docker build -f deploy/docker/Dockerfile.base \
+            -t insurance-demo/api-base:${{ env.IMAGE_TAG }} .
+
+      - name: Build, tag and push all images
+        env:
+          ACR: ${{ secrets.ACR_LOGIN_SERVER }}
+        run: |
+          set -euo pipefail
+          BASE="insurance-demo/api-base:${IMAGE_TAG}"
+
+          # Backend microservices (extend the shared base image)
+          for svc in api-gateway customer-service policy-service \
+                     claim-service claim-search-service ai-recommendation-service; do
+            docker build -f deploy/docker/Dockerfile.${svc} \
+              --build-arg BASE_IMAGE=${BASE} \
+              -t ${ACR}/insurance-demo/${svc}:${IMAGE_TAG} .
+            docker push ${ACR}/insurance-demo/${svc}:${IMAGE_TAG}
+          done
+
+          # Frontend
+          docker build -f deploy/docker/Dockerfile.web \
+            -t ${ACR}/insurance-demo/web:${IMAGE_TAG} .
+          docker push ${ACR}/insurance-demo/web:${IMAGE_TAG}
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Set AKS context
+        uses: azure/aks-set-context@v4
+        with:
+          cluster-name: ${{ secrets.AKS_CLUSTER_NAME }}
+          resource-group: ${{ secrets.AKS_RESOURCE_GROUP }}
+
+      - name: Render and apply manifests
+        env:
+          ACR_LOGIN_SERVER: ${{ secrets.ACR_LOGIN_SERVER }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+
+          # Create the real secret from the example template.
+          export DATABASE_URL
+          envsubst < deploy/k8s/02-secret.example.yaml > deploy/k8s/02-secret.yaml
+
+          # Substitute image registry + tag placeholders, then apply everything.
+          for f in deploy/k8s/00-namespace.yaml \
+                   deploy/k8s/01-configmap.yaml \
+                   deploy/k8s/02-secret.yaml \
+                   deploy/k8s/03-postgres.yaml \
+                   deploy/k8s/04-backend-services.yaml \
+                   deploy/k8s/05-web.yaml \
+                   deploy/k8s/06-ingress.yaml \
+                   deploy/k8s/07-hpa.yaml; do
+            envsubst '${ACR_LOGIN_SERVER} ${IMAGE_TAG}' < "$f" | kubectl apply -f -
+          done
+
+      - name: Wait for rollouts
+        run: |
+          for d in api-gateway customer-service policy-service \
+                   claim-service claim-search-service ai-recommendation-service web; do
+            kubectl rollout status deployment/$d -n ${NAMESPACE} --timeout=180s
+          done

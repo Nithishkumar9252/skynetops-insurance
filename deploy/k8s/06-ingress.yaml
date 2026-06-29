@@ -1,0 +1,74 @@
+# Path-based routing for the platform. Requires the NGINX ingress controller
+# (standard on AKS via the application routing add-on or ingress-nginx).
+#
+# Routing model:
+#   /api/claim-search  -> claim-search-service   (scaling this to 0 yields 503)
+#   /api/customers     -> customer-service
+#   /api/policies      -> policy-service
+#   /api/claims        -> claim-service
+#   /api/ai            -> ai-recommendation-service
+#   /api               -> api-gateway            (health, ops, dashboard, adjusters)
+#   /                  -> web                     (React frontend)
+#
+# Most-specific paths must be listed first.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: insurance-ingress
+  namespace: insurance-demo
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api/claim-search
+            pathType: Prefix
+            backend:
+              service:
+                name: claim-search-service
+                port:
+                  number: 8080
+          - path: /api/customers
+            pathType: Prefix
+            backend:
+              service:
+                name: customer-service
+                port:
+                  number: 8080
+          - path: /api/policies
+            pathType: Prefix
+            backend:
+              service:
+                name: policy-service
+                port:
+                  number: 8080
+          - path: /api/claims
+            pathType: Prefix
+            backend:
+              service:
+                name: claim-service
+                port:
+                  number: 8080
+          - path: /api/ai
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-recommendation-service
+                port:
+                  number: 8080
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

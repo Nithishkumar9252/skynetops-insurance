@@ -1,0 +1,48 @@
+# ---------------------------------------------------------------------------
+# Base API image for the InsuranceSuite Demo Portal backend.
+#
+# Every backend microservice (api-gateway, customer-service, policy-service,
+# claim-service, claim-search-service, ai-recommendation-service) runs from this
+# single image. The per-service Dockerfiles in this directory simply extend this
+# base and set SERVICE_NAME, so the build cost is paid once.
+#
+# Build from the REPO ROOT so the pnpm workspace is the build context:
+#   docker build -f deploy/docker/Dockerfile.base -t insurance-demo/api-base:latest .
+# ---------------------------------------------------------------------------
+FROM node:24-slim AS build
+WORKDIR /app
+
+# Enable pnpm via corepack
+RUN corepack enable
+
+# Copy workspace manifests first for better layer caching
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
+COPY lib ./lib
+COPY artifacts/api-server ./artifacts/api-server
+COPY scripts ./scripts
+
+# Install all workspace dependencies (needed to build the bundle)
+RUN pnpm install --frozen-lockfile
+
+# Build the API server into a single bundle (artifacts/api-server/dist/index.mjs)
+RUN pnpm --filter @workspace/api-server run build
+
+# ---------------------------------------------------------------------------
+# Runtime image — only the built bundle plus production node_modules are needed.
+# ---------------------------------------------------------------------------
+FROM node:24-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=8080
+
+# The esbuild bundle externalizes pino transports; copy node_modules so they
+# resolve at runtime.
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/artifacts/api-server/dist ./artifacts/api-server/dist
+
+EXPOSE 8080
+
+# Default role; overridden by per-service images / k8s Deployments.
+ENV SERVICE_NAME=api-gateway
+
+CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
